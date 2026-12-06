@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConnectionStatusBanner: View {
     let isOffline: Bool
+    let requiresNetwork: Bool
     let onRetry: () -> Void
     
     var body: some View {
@@ -10,12 +11,12 @@ struct ConnectionStatusBanner: View {
                 .foregroundColor(.white)
             
             VStack(alignment: .leading, spacing: 2) {
-                Text(isOffline ? "Offline" : "Connection Issue")
+                Text(!requiresNetwork ? "On-Device AI Not Ready" : (isOffline ? "Offline" : "Connection Issue"))
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
                 
-                Text(isOffline ? "AI assistant unavailable" : "Reconnecting to AI server...")
+                Text(!requiresNetwork ? "Enable and download a chat model in Settings." : (isOffline ? "AI assistant unavailable" : "Check your AI server settings."))
                     .font(.caption2)
                     .foregroundColor(.white.opacity(0.8))
             }
@@ -43,7 +44,7 @@ struct ConnectionStatusBanner: View {
 
 #Preview {
     VStack {
-        ConnectionStatusBanner(isOffline: true, onRetry: {})
-        ConnectionStatusBanner(isOffline: false, onRetry: {})
+        ConnectionStatusBanner(isOffline: true, requiresNetwork: true, onRetry: {})
+        ConnectionStatusBanner(isOffline: false, requiresNetwork: false, onRetry: {})
     }
 }

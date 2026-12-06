@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import Network
 import Combine
 
 // MARK: - AI Chat Manager
@@ -45,7 +44,6 @@ class AIChatManager: ObservableObject {
     private let databaseManager: DatabaseManager
     private let settingsManager: SettingsManager
     private let automaticallyUpdateContextOnSelection: Bool
-    private let networkMonitor: NetworkMonitor
     private let networkManager = NetworkManager.shared
     private let errorHandler = ErrorHandler.shared
     private let retryManager = NetworkRetryManager.shared
@@ -121,7 +119,6 @@ class AIChatManager: ObservableObject {
         self.databaseManager = databaseManager
         self.settingsManager = settingsManager ?? SettingsManager.shared
         self.automaticallyUpdateContextOnSelection = automaticallyUpdateContextOnSelection
-        self.networkMonitor = NetworkMonitor()
 
         #if DEBUG
         if self.settingsManager.getAIClientOverrideForTesting() != nil {
@@ -153,14 +150,15 @@ class AIChatManager: ObservableObject {
 
         // Use the new NetworkManager for monitoring
         networkManager.statusPublisher
+            .prepend(networkManager.currentStatus)
             .sink { [weak self] status in
                 Task { @MainActor [weak self] in
                     guard let self = self else { return }
 
                     self.isOffline = !status.isConnected
-                    if !status.isConnected && !self.currentProviderRequiresNetwork {
-                        // On-device: the network is irrelevant, so do not tear down a
-                        // working local session just because Wi-Fi dropped.
+                    if !self.currentProviderRequiresNetwork {
+                        // Establish local readiness even on a cold launch without Wi-Fi.
+                        await self.checkConnection()
                         return
                     }
                     if status.isConnected {
@@ -177,11 +175,15 @@ class AIChatManager: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // Keep legacy monitor for compatibility
-        networkMonitor.onNetworkStatusChanged = { [weak self] isConnected in
-            self?.isOffline = !isConnected
-        }
-        networkMonitor.startMonitoring()
+        // Refresh readiness when switching providers, including while already offline.
+        settingsManager.$modelPreferences
+            .dropFirst()
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.checkConnection()
+                }
+            }
+            .store(in: &cancellables)
     }
     
     // MARK: - Connection Management
@@ -1462,35 +1464,6 @@ class AIChatManager: ObservableObject {
         // Cancel any pending streaming update task to prevent memory leaks
         streamingUpdateTask?.cancel()
         contextUpdateTask?.cancel()
-        // Stop network monitoring
-        networkMonitor.stopMonitoring()
-    }
-}
-
-// MARK: - Network Monitor
-/// Wraps `NWPathMonitor`. Path updates are delivered on a background queue, so the
-/// subscriber callback is hopped to the main actor here rather than at each call site.
-@MainActor
-final class NetworkMonitor {
-    private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "NetworkMonitor")
-
-    var onNetworkStatusChanged: (@MainActor (Bool) -> Void)?
-
-    func startMonitoring() {
-        monitor.pathUpdateHandler = { [weak self] path in
-            let isConnected = path.status == .satisfied
-            Task { @MainActor in
-                self?.onNetworkStatusChanged?(isConnected)
-            }
-        }
-        monitor.start(queue: queue)
-    }
-
-    /// `nonisolated` so `deinit`, which is never actor-isolated, can still stop the
-    /// monitor. `NWPathMonitor.cancel()` is safe to call from any thread.
-    nonisolated func stopMonitoring() {
-        monitor.cancel()
     }
 }
 

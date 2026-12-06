@@ -19,6 +19,24 @@ final class NetworkingTests: XCTestCase {
         XCTAssertTrue(manager.isMonitoring, "NetworkManager should start monitoring automatically")
     }
 
+    // MARK: - Provider-Aware Offline Warnings
+
+    func testOfflineWarningRespectsIndependentChatAndExtractionProviders() {
+        for chatProvider in AIProvider.allCases {
+            for extractionProvider in AIProvider.allCases {
+                var preferences = ModelPreferences()
+                preferences.aiProvider = chatProvider
+                preferences.extractionProvider = extractionProvider
+
+                XCTAssertEqual(
+                    preferences.hasNetworkDependentFeatures,
+                    chatProvider != .onDeviceLLM || extractionProvider != .onDeviceLLM,
+                    "Chat: \(chatProvider), extraction: \(extractionProvider)"
+                )
+            }
+        }
+    }
+
     // MARK: - NetworkError Tests
 
     func testNetworkErrorFromURLError() {

@@ -1,13 +1,14 @@
 import SwiftUI
 
 // MARK: - Offline Indicator View
-/// Global offline indicator banner that appears when network is unavailable
+/// Warn only when connectivity affects a selected provider.
 struct OfflineIndicatorView: View {
     @ObservedObject var networkManager = NetworkManager.shared
+    @ObservedObject var settingsManager = SettingsManager.shared
     @State private var showDetails = false
 
     var body: some View {
-        if !networkManager.isConnected {
+        if !networkManager.isConnected && settingsManager.modelPreferences.hasNetworkDependentFeatures {
             VStack(spacing: 0) {
                 Button(action: {
                     withAnimation {
@@ -65,20 +66,20 @@ struct OfflineIndicatorView: View {
                         Divider()
                             .background(Color.white.opacity(0.3))
 
-                        Text("Not available offline:")
+                        Text("AI features with current settings:")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundColor(.white.opacity(0.9))
 
                         OfflineCapabilityRow(
                             icon: "message",
                             text: "Send chat messages",
-                            available: false
+                            available: !settingsManager.modelPreferences.aiProvider.requiresNetwork
                         )
 
                         OfflineCapabilityRow(
                             icon: "doc.text.magnifyingglass",
                             text: "Process documents",
-                            available: false
+                            available: !settingsManager.modelPreferences.extractionProvider.requiresNetwork
                         )
 
                     }

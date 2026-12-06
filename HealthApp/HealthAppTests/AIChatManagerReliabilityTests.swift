@@ -35,6 +35,23 @@ final class AIChatManagerReliabilityTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testOfflineChatGateFollowsProviderChanges() throws {
+        let settings = try XCTUnwrap(settingsManager)
+        chatManager.isOffline = true
+
+        settings.modelPreferences.aiProvider = .onDeviceLLM
+        XCTAssertFalse(chatManager.isBlockedByNetwork)
+
+        settings.modelPreferences.aiProvider = .bedrock
+        XCTAssertTrue(chatManager.isBlockedByNetwork)
+
+        settings.modelPreferences.aiProvider = .openAICompatible
+        XCTAssertTrue(chatManager.isBlockedByNetwork)
+
+        settings.modelPreferences.aiProvider = .onDeviceLLM
+        XCTAssertFalse(chatManager.isBlockedByNetwork)
+    }
+
     func testSecondSendIsBlockedWhileMessageInFlight() async {
         chatManager.currentConversation = ChatConversation(title: "In-flight Guard")
         chatManager.isOffline = false

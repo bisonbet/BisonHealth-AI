@@ -123,6 +123,11 @@ struct ModelPreferences: Equatable {
     // User-declared: the configured OpenAI-compatible model accepts image input
     var openAIVisionCapable: Bool = false
 
+    /// Chat and extraction are configured independently; either may need a server.
+    var hasNetworkDependentFeatures: Bool {
+        aiProvider.requiresNetwork || extractionProvider.requiresNetwork
+    }
+
     var lastUpdated: Date = Date()
 }
 

@@ -129,7 +129,8 @@ struct ChatDetailView: View {
         // Connection status indicator
         if !chatManager.isConnected {
             ConnectionStatusBanner(
-                isOffline: chatManager.isOffline,
+                isOffline: chatManager.isBlockedByNetwork,
+                requiresNetwork: chatManager.currentProviderRequiresNetwork,
                 onRetry: {
                     Task {
                         await chatManager.checkConnection()
